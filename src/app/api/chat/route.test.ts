@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { backlogRequestArguments, isRetryableGeminiError } from "./route";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { backlogRequestArguments, isRetryableGeminiError, POST } from "./route";
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe("chat reliability helpers", () => {
   it("limits an ordinary backlog answer while preserving district scope", () => {
@@ -17,5 +19,25 @@ describe("chat reliability helpers", () => {
   it("retries transient capacity failures, not permanent request failures", () => {
     expect(isRetryableGeminiError(new Error("503 UNAVAILABLE: high demand"))).toBe(true);
     expect(isRetryableGeminiError(new Error("400 INVALID_ARGUMENT"))).toBe(false);
+  });
+
+  it("returns cited synthetic record search when Gemini is not configured", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    const response = await POST(new Request("http://localhost/api/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query: "Why has Pranab Kumar Deka not received his pension?" }),
+    }));
+    const stream = await response.text();
+    const event = stream.split("event: response\ndata: ").at(-1)?.trim();
+    const message = JSON.parse(event ?? "{}") as { body?: { answer?: string; service?: string; citations?: unknown[]; operational_execution?: boolean; data_sources?: string[] } };
+
+    expect(response.headers.get("content-type")).toContain("text/event-stream");
+    expect(message.body?.answer).toContain("388 months");
+    expect(message.body?.answer).toContain("382 months");
+    expect(message.body?.citations?.length).toBeGreaterThan(0);
+    expect(message.body?.service).toBe("offline-search");
+    expect(message.body?.data_sources).toContain("synthetic training records");
+    expect(message.body?.operational_execution).toBe(false);
   });
 });

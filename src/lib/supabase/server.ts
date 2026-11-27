@@ -7,6 +7,7 @@ export async function createClient() {
   if (!config) return null;
   const cookieStore = await cookies();
   return createServerClient(config.url, config.key, {
+    db: { schema: config.schema },
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (values) => {

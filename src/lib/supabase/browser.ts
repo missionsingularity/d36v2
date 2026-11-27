@@ -8,6 +8,6 @@ let client: ReturnType<typeof createBrowserClient> | null = null;
 export function createClient() {
   const config = getSupabaseConfig();
   if (!config) return null;
-  client ??= createBrowserClient(config.url, config.key);
+  client ??= createBrowserClient(config.url, config.key, { db: { schema: config.schema } });
   return client;
 }

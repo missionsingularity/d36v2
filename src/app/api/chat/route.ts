@@ -1,6 +1,6 @@
 import { FunctionCallingConfigMode, GoogleGenAI, type Content, type FunctionDeclaration } from "@google/genai";
 import { z } from "zod";
-import { assistantFunctionDeclarations, type AssistantCitation, type PreparedAction } from "@/lib/agent/tools";
+import { assistantFunctionDeclarations, localSearchAnswer, type AssistantCitation, type PreparedAction } from "@/lib/agent/tools";
 import { callAssistantMcpTool, connectAssistantMcp } from "@/lib/agent/mcp";
 import { caseReferenceFromContext, detectActionIntents } from "@/lib/agent/action-intent";
 
@@ -208,7 +208,22 @@ async function executeChat(request: Request, onToken?: (token: string) => void) 
   }
 
   if (!apiKey) {
-    return streamedJson({ conversation_id: id, answer: "The conversational answer service is not configured for this request. No answer or operational action was generated. Try again when the service is available.", citations: [], related: [], stages: ["Search"], persistence: "none", service: "unavailable", data_sources: [], language: response_language, language_fallback: false, tool_calls: 0, actionResults: [], action: undefined, operational_execution: false, response_complete: false });
+    const fallback = localSearchAnswer(effectiveQuery);
+    return streamedJson({
+      conversation_id: id,
+      ...fallback,
+      stages: ["Search"],
+      persistence: "local-first",
+      service: "offline-search",
+      data_sources: ["synthetic training records"],
+      language: response_language,
+      language_fallback: response_language !== "en",
+      tool_calls: 1,
+      actionResults: [],
+      action: undefined,
+      operational_execution: false,
+      response_complete: true,
+    });
   }
 
   try {

@@ -6,6 +6,7 @@ export function createTrainingClient(sessionId?: string) {
   if (!config) return null;
   return createClient(config.url, config.key, {
     auth: { persistSession: false, autoRefreshToken: false },
+    db: { schema: config.schema },
     ...(sessionId ? { global: { headers: { "x-demo-session-id": sessionId } } } : {}),
   });
 }

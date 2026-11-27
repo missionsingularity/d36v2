@@ -38,3 +38,7 @@ Singularity_D36V2_Implementation/MASTER_CODEX_PROMPT.md
 Singularity_D36V2_Implementation/fixtures/README.md
 SINGULARITY_D36_CODEX_PROMPT.md
 /test-results/
+.npm-cache/
+/qa/chrome-profile/
+/qa/chrome-apps/
+/qa/chrome-people/
