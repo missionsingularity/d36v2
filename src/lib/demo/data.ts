@@ -26,7 +26,7 @@ export const primaryCase = pensions.find((record) => record.id === "PEN-NGN-2026
 export type DemoConversationMessage = {
   role: "user" | "assistant";
   content: string;
-  citations?: Array<{ document_id: string; title: string; version: number; section: string; passage: string }>;
+  citations?: Array<{ document_id: string; title: string; version: number; section: string; passage: string; source_url?: string }>;
   related?: string[];
   table?: { columns: Array<{ key: string; label: string }>; rows: Array<Record<string, string | number | boolean | null>>; caption?: string };
   timestamp: string;

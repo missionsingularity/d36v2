@@ -49,6 +49,9 @@ function fixtureFallback(name: string, args: unknown): ToolExecution {
 }
 
 export async function executeDatabaseAssistantTool(name: string, args: unknown): Promise<ToolExecution> {
+  // Official reference passages are an immutable reviewed bundle; querying them
+  // does not require workspace or production database access.
+  if (name === "search_official_documents") return executeAssistantTool(name, args);
   let snapshot: Snapshot | null;
   try { snapshot = await loadSnapshot(); }
   catch { return fixtureFallback(name, args); }

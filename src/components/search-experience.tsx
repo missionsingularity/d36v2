@@ -190,6 +190,7 @@ function actionLink(kind: Message["kind"], id: string) {
 function relatedHref(id: string) { if (id.startsWith("GRV-")) return `/grievances/${encodeURIComponent(id)}`; if (id.startsWith("DOC-")) return `/documents/${encodeURIComponent(id)}`; if (id.startsWith("AUD-")) return "/logs"; return `/cases/${encodeURIComponent(id)}`; }
 
 function SourceItem({ citation }: { citation: Citation }) {
+  if (citation.source_url) return <a className="source-item" href={citation.source_url} target="_blank" rel="noreferrer noopener"><FileText size={20}/><span><b>{citation.title}</b><small>{citation.section} · Official government source</small></span><span className="source-view">Open ↗</span></a>;
   return <Link className="source-item" href={`/documents/${encodeURIComponent(citation.document_id)}?version=${citation.version}`}><FileText size={20}/><span><b>{citation.title}</b><small>{citation.section} · Version {citation.version}</small></span><span className="source-view">View</span></Link>;
 }
 

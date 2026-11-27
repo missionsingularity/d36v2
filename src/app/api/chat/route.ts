@@ -215,7 +215,9 @@ async function executeChat(request: Request, onToken?: (token: string) => void) 
       stages: ["Search"],
       persistence: "local-first",
       service: "offline-search",
-      data_sources: ["synthetic training records"],
+      data_sources: fallback.citations.some((citation) => citation.source_url)
+        ? ["synthetic training records", "official Government of Assam reference pages"]
+        : ["synthetic training records"],
       language: response_language,
       language_fallback: response_language !== "en",
       tool_calls: 1,

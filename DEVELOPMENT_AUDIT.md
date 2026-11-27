@@ -34,7 +34,8 @@ Before enabling development persistence, provision a server-only database login 
 
 ## Current findings and limitations
 
-- Official government source documents and direct production integration are not verified end to end. Bundled source fixtures must not be presented as newly retrieved government records.
+- Added a reviewed local public-reference index for the Assam PPG "What We Do" and Citizen Charter pages. It stores exact passages, source URLs, the pages' displayed review dates, and a retrieval date; publication dates remain unset. The tool uses documented BM25 ranking and links citations to the official pages. This small local index is not a complete repository of the linked government PDFs and has not been imported to `d36_dev`.
+- Official government source-document PDF ingestion, database persistence, and direct production integration are not verified end to end. Bundled synthetic case fixtures must not be presented as newly retrieved government records.
 - The public project has 43 functions and Supabase security advisors previously reported callable `SECURITY DEFINER` functions; these need a separate permission review before expanding API exposure.
 - Supabase performance advisors reported 37 foreign keys without covering indexes. This is an inventory finding only; no production indexes were changed.
 - No write/read-back verification, 20-scenario Vercel acceptance run, or development preview test was performed in this audit.

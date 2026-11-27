@@ -10,12 +10,14 @@ import {
   primaryCase,
 } from "@/lib/demo/data";
 import { assessKnowledgeChange, calculateBacklog, compareGrievanceDisposals, summarizeAudit } from "./workflows";
+import { searchOfficialSources } from "@/lib/knowledge/official-sources";
 
 const searchArgs = z.object({
   query: z.string().trim().min(1).max(300),
   scope: z.enum(["all", "pensions", "grievances", "sources", "people", "offices", "audit"]).default("all"),
   limit: z.number().int().min(1).max(15).default(8),
 });
+const officialSearchArgs = z.object({ query: z.string().trim().min(2).max(300), limit: z.number().int().min(1).max(10).default(5) });
 const caseArgs = z.object({ case_id: z.string().trim().min(2).max(100) });
 const backlogArgs = z.object({ district: z.string().trim().min(2).max(80).optional(), unresolved_only: z.boolean().default(true), page: z.number().int().min(1).default(1), page_size: z.number().int().min(1).max(100).default(50) });
 const grievancesArgs = z.object({ grievance_ids: z.array(z.string().trim().min(2).max(100)).min(1).max(10) });
@@ -32,6 +34,7 @@ const actionArgs = z.object({
 
 export const assistantToolInputSchemas = {
   search_records: searchArgs,
+  search_official_documents: officialSearchArgs,
   get_pension_case: caseArgs,
   calculate_backlog: backlogArgs,
   compare_grievances: grievancesArgs,
@@ -45,6 +48,11 @@ export const assistantFunctionDeclarations = [
     name: "search_records",
     description: "Search the permitted synthetic pension, grievance, source, officer, office and audit records. Always use this before answering a factual question that is not covered by a more specific tool.",
     parameters: { type: "OBJECT", properties: { query: { type: "STRING", description: "Names, identifiers, subjects or terms to find." }, scope: { type: "STRING", enum: ["all", "pensions", "grievances", "sources", "people", "offices", "audit"] }, limit: { type: "INTEGER", description: "Maximum results, from 1 to 15." } }, required: ["query"] },
+  },
+  {
+    name: "search_official_documents",
+    description: "Search a reviewed index of public Government of Assam Pension & Public Grievances reference pages. Return exact indexed passages with official source links, separate from synthetic training records.",
+    parameters: { type: "OBJECT", properties: { query: { type: "STRING", description: "Search department responsibilities, pension rules administration, commutation, or the public grievance citizen charter." }, limit: { type: "INTEGER", description: "Maximum passages from 1 to 10; defaults to 5." } }, required: ["query"] },
   },
   {
     name: "get_pension_case",
@@ -78,7 +86,7 @@ export const assistantFunctionDeclarations = [
   },
 ] as const;
 
-export type AssistantCitation = { document_id: string; title: string; version: number; section: string; passage: string };
+export type AssistantCitation = { document_id: string; title: string; version: number; section: string; passage: string; source_url?: string };
 export type PreparedAction = { kind: "draft" | "task" | "meeting"; case_id: string; title: string; description: string; assignee_id: string; due_date?: string };
 export type ToolExecution = { ok: true; output: Record<string, unknown>; citations: AssistantCitation[]; related: string[]; action?: PreparedAction } | { ok: false; output: Record<string, unknown>; citations: AssistantCitation[]; related: string[] };
 
@@ -128,6 +136,18 @@ function findCase(caseId: string) {
 
 export function executeAssistantTool(name: string, rawArgs: unknown): ToolExecution {
   const empty: Pick<ToolExecution, "citations" | "related"> = { citations: [], related: [] };
+  if (name === "search_official_documents") {
+    const parsed = officialSearchArgs.safeParse(rawArgs);
+    if (!parsed.success) return { ok: false, output: { error: "Search with at least two characters and a maximum of 300." }, ...empty };
+    const matches = searchOfficialSources(parsed.data.query, parsed.data.limit);
+    const citations: AssistantCitation[] = matches.map((match) => ({ ...match }));
+    return {
+      ok: true,
+      output: { count: matches.length, records: matches, data_source: "official_government_pages", ranking: "BM25 (k1=1.2, b=0.75) over reviewed passages" },
+      citations,
+      related: [...new Set(matches.map((match) => match.document_id))],
+    };
+  }
   if (name === "search_records") {
     const parsed = searchArgs.safeParse(rawArgs);
     if (!parsed.success) return { ok: false, output: { error: "The search request did not match the permitted fields." }, ...empty };
@@ -192,9 +212,13 @@ export function localSearchAnswer(query: string) {
   const result = executeAssistantTool("search_records", { query, scope: "all", limit: 8 });
   if (!result.ok) return { answer: "The record search could not validate this request. Please rephrase it and try again.", ...result };
   const records = result.output.records as SearchRecord[];
+  const official = searchOfficialSources(query, 5);
   const lines = records.map((record) => `• ${record.title}\n  ${record.summary}`);
-  const answer = records.length
-    ? `I found ${records.length} matching records in the available workspace.\n\n${lines.join("\n\n")}\n\nThis result is a record search. Review the cited source text before relying on a case interpretation.`
-    : "No matching records or source passages were found in the available workspace. Try a case ID, officer name, grievance ID, district or source phrase.";
-  return { answer, citations: result.citations, related: result.related, kind: "finding" as const };
+  const officialLines = official.map((source) => `• ${source.title} — ${source.section}\n  ${source.passage}`);
+  const sections = [
+    records.length ? `Synthetic training records (${records.length}):\n${lines.join("\n\n")}` : "No matching synthetic training records were found.",
+    official.length ? `Official Government of Assam references (${official.length}):\n${officialLines.join("\n\n")}` : "No matching official Government of Assam passages were found in the reviewed local source index.",
+  ];
+  const citations = [...result.citations, ...official.map((source) => ({ ...source }))];
+  return { answer: `${sections.join("\n\n")}\n\nPublic reference passages are separate from synthetic case data. Check the official source before relying on current rules or procedures.`, citations, related: result.related, kind: "finding" as const };
 }
