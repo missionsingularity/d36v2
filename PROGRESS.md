@@ -258,3 +258,9 @@ Updated: 24 November 2026 (Asia/Kolkata)
 - Final rerun after adding the offline citation assertions: `npm.cmd run typecheck` passed; `npm.cmd run lint` passed; `npm.cmd test` passed (38/38, 9 files). The optimized build passed after the retrieval implementation. Playwright printed all 7 scenarios as passed but required interruption at Windows server shutdown (runner exit 1).
 - GitHub publish remains blocked: `git push origin develop/d36-workflows` cannot connect to github.com:443, and the connected GitHub tree-write API returns 403 `Resource not accessible by integration`. Local branch is 2 commits ahead of `origin/develop/d36-workflows`; no main update or merge was attempted.
 - Preview variables are scoped only to Vercel Preview branch `develop/d36-workflows`; preview build URL is unavailable until push. No production deployment/env change or hosted database write occurred.
+
+### Branch and preview state verification — 27 November 2026
+
+- Latest local development branch commits: `0089180` (schema fail-closed guard and generated-profile cleanup), `621235f` (official Assam source search), and `64a83d1` (source and test documentation). The local branch is clean and three commits ahead of `origin/develop/d36-workflows`.
+- Read back the Vercel environment configuration with values hidden: all four environment names are scoped to Preview on `develop/d36-workflows`; Vercel reports zero deployments for that branch. Production variables and the production website remain untouched.
+- The full optimized build passed again after the final retrieval changes. TypeScript, lint, unit suite (38/38), and seven Playwright scenario assertions passed; Playwright shutdown did not complete cleanly as recorded above.
