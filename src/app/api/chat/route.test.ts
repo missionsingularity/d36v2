@@ -30,7 +30,7 @@ describe("chat reliability helpers", () => {
     }));
     const stream = await response.text();
     const event = stream.split("event: response\ndata: ").at(-1)?.trim();
-    const message = JSON.parse(event ?? "{}") as { body?: { answer?: string; service?: string; citations?: unknown[]; operational_execution?: boolean; data_sources?: string[] } };
+    const message = JSON.parse(event ?? "{}") as { body?: { answer?: string; service?: string; citations?: Array<{ source_url?: string }>; operational_execution?: boolean; data_sources?: string[] } };
 
     expect(response.headers.get("content-type")).toContain("text/event-stream");
     expect(message.body?.answer).toContain("388 months");
@@ -38,6 +38,8 @@ describe("chat reliability helpers", () => {
     expect(message.body?.citations?.length).toBeGreaterThan(0);
     expect(message.body?.service).toBe("offline-search");
     expect(message.body?.data_sources).toContain("synthetic training records");
+    expect(message.body?.data_sources).toContain("official Government of Assam reference pages");
+    expect(message.body?.citations?.some((citation) => citation.source_url?.includes("ppg.assam.gov.in"))).toBe(true);
     expect(message.body?.operational_execution).toBe(false);
   });
 });

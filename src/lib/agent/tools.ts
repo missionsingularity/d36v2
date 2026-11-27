@@ -46,7 +46,7 @@ export const assistantToolInputSchemas = {
 export const assistantFunctionDeclarations = [
   {
     name: "search_records",
-    description: "Search the permitted synthetic pension, grievance, source, officer, office and audit records. Always use this before answering a factual question that is not covered by a more specific tool.",
+    description: "Search the permitted synthetic pension, grievance, source, officer, office and audit records. Use search_official_documents separately for published Government of Assam policy and public-service references.",
     parameters: { type: "OBJECT", properties: { query: { type: "STRING", description: "Names, identifiers, subjects or terms to find." }, scope: { type: "STRING", enum: ["all", "pensions", "grievances", "sources", "people", "offices", "audit"] }, limit: { type: "INTEGER", description: "Maximum results, from 1 to 15." } }, required: ["query"] },
   },
   {

@@ -251,3 +251,10 @@ Updated: 24 November 2026 (Asia/Kolkata)
 - The initial safety checkpoint is committed locally as `0089180` on `develop/d36-workflows`; browser-profile files were untracked while local copies remained. Direct Git push failed because outbound access to github.com:443 is unavailable, and GitHub's tree-write integration returned 403 `Resource not accessible by integration`. The development branch remains unpushed; main is unchanged.
 - Vercel branch-only Preview variables were created for `APP_ENV=development`, `DB_SCHEMA=d36_dev`, `NEXT_PUBLIC_APP_ENV=development`, and `NEXT_PUBLIC_DB_SCHEMA=d36_dev`. No production variables changed. Preview deployment and the 20 acceptance scenarios remain unverified until GitHub write access is available.
 - Current local source-retrieval changes are uncommitted and are the next checkpoint. Database-backed workflows remain disabled for development because there is no verified restricted database identity; no production data or storage was changed.
+
+### Public-reference checkpoint finalized — 27 November 2026
+
+- Public source search was committed locally as `621235f` (`feat: search verified Assam public references`). `MCP_TOOLS.md` and `DEVELOPMENT_AUDIT.md` document the current two-page index, BM25 ranking, source links, and missing PDF ingestion/database persistence.
+- Final rerun after adding the offline citation assertions: `npm.cmd run typecheck` passed; `npm.cmd run lint` passed; `npm.cmd test` passed (38/38, 9 files). The optimized build passed after the retrieval implementation. Playwright printed all 7 scenarios as passed but required interruption at Windows server shutdown (runner exit 1).
+- GitHub publish remains blocked: `git push origin develop/d36-workflows` cannot connect to github.com:443, and the connected GitHub tree-write API returns 403 `Resource not accessible by integration`. Local branch is 2 commits ahead of `origin/develop/d36-workflows`; no main update or merge was attempted.
+- Preview variables are scoped only to Vercel Preview branch `develop/d36-workflows`; preview build URL is unavailable until push. No production deployment/env change or hosted database write occurred.

@@ -5,6 +5,7 @@ Current registry is `src/lib/agent/tools.ts`; tools execute through the in-memor
 | Tool | Purpose | Writes? | Validation / limits |
 |---|---|---:|---|
 | `search_records` | Search pension, grievance, source, people, office and audit training records | No | Query 1–300 chars; fixed scope enum; 1–15 results |
+| `search_official_documents` | Search reviewed public Assam PPG passages and cite their official pages | No | Query 2–300 chars; BM25 over the versioned local index; 1–10 passages |
 | `get_pension_case` | Retrieve a case and linked evidence | No | Case ID/name 2–100 chars |
 | `calculate_backlog` | Count unresolved cases and group issues | No | Optional district; unresolved flag |
 | `compare_grievances` | Compare selected grievance disposal/outcome records | No | 1–10 exact IDs |
@@ -22,3 +23,4 @@ Current registry is `src/lib/agent/tools.ts`; tools execute through the in-memor
 - Persist operational actions and append-only audit events transactionally in Supabase before returning a success receipt.
 - Add deduplication/idempotency keys and return structured receipts to the model/UI.
 - Keep the demo-session channel restricted to synthetic records; actual government records require verified auth and policy scopes.
+- Expand the reviewed public-source index from the current two official Assam PPG pages by fetching, hashing, extracting and reviewing the listed official PDFs; record publication dates only when the source itself verifies them.
