@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Bell, ChevronDown, CircleHelp, FileText, Layers3, MessageSquare, MoreHorizontal, Network, Pencil, Plus, Search, SlidersHorizontal, Trash2, Workflow } from "lucide-react";
+import { Bell, ChevronDown, CircleHelp, FileText, Layers3, MessageSquare, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Trash2, Workflow } from "lucide-react";
 import type { WorkspaceProfile } from "@/lib/auth/context";
 import { demoPeople, DEMO_STORAGE_KEYS, type DemoConversation } from "@/lib/demo/data";
 import { BrandMark } from "@/components/brand-mark";
@@ -16,7 +16,6 @@ const navigation = [
   { href: "/search", label: "Search", icon: Search },
   { href: "/cases", label: "Cases", icon: Layers3 },
   { href: "/documents", label: "Documents", icon: FileText },
-  { href: "/ontology", label: "Ontology", icon: Network },
   { href: "/workflows", label: "Workflows", icon: Workflow },
   { href: "/logs", label: "Logs", icon: SlidersHorizontal },
 ];
@@ -69,7 +68,7 @@ export function WorkspaceShell({ profile, children }: { profile: WorkspaceProfil
     if (person) setSelectedProfile({ employee_id: person.id, name: person.name, designation: person.designation, office_id: person.office_id, role: person.role });
   }
 
-  const section = pathname === "/search" ? "Search" : navigation.find((item) => item.href === pathname)?.label ?? ({ "/cases": "Cases", "/documents": "Documents", "/ontology": "Ontology", "/workflows": "Workflows", "/logs": "Logs", "/work": "Tasks", "/tasks": "Tasks", "/calendar": "Calendar", "/notifications": "Notifications", "/profile": "Profile", "/help": "Help", "/apps": "Apps", "/people": "People" } as Record<string, string>)[pathname] ?? "Workspace";
+  const section = pathname === "/search" ? "Search" : navigation.find((item) => item.href === pathname)?.label ?? ({ "/cases": "Cases", "/documents": "Documents", "/workflows": "Workflows", "/logs": "Logs", "/work": "Tasks", "/tasks": "Tasks", "/calendar": "Calendar", "/notifications": "Notifications", "/profile": "Profile", "/help": "Help", "/apps": "Apps", "/people": "People" } as Record<string, string>)[pathname] ?? "Workspace";
   const recent = [...conversations].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 12);
 
   return <div className="workspace">

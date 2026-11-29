@@ -410,3 +410,7 @@ html[data-theme="dark"] .header-brand,html[data-theme="dark"] .profile-menu-item
 .ontology-flow-node b {font-size:11px;line-height:1.3}
 @media(max-width:900px){.ontology-overview{grid-template-columns:1fr}.ontology-graph{height:450px}.ontology-detail{min-height:0}.ontology-panel{min-height:0}}
 @media(max-width:600px){.ontology-heading{align-items:flex-start;flex-direction:column}.ontology-actions{width:100%}.ontology-toolbar{align-items:stretch;flex-direction:column}.ontology-graph{height:390px}.ontology-list{padding:11px}.ontology-relation-row{grid-template-columns:minmax(0,1fr)}.ontology-relation-row>span{text-align:left;padding-left:10px}}
+.case-area-tabs {display:flex;gap:8px;margin:4px 0 16px;padding:4px;border-bottom:1px solid var(--border)}
+.case-area-tabs a {position:relative;padding:10px 14px;color:#556174;text-decoration:none;font-size:13px}
+.case-area-tabs a.selected {color:#0954c8;font-weight:650}
+.case-area-tabs a.selected::after {position:absolute;right:8px;bottom:-5px;left:8px;height:2px;background:var(--primary);content:""}

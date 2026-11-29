@@ -271,3 +271,8 @@ Updated: 24 November 2026 (Asia/Kolkata)
 - Added searchable `/ontology` graph and entity/relationship/source views from existing training fixtures and the reviewed Assam public-reference index. The case workspace already has six tabs and explicitly leaves legal precedent/rule content empty where no verified authority is linked.
 - Validation: typecheck, lint, all unit tests (42/42), production build; local server running at `http://localhost:3000`, with `/ontology`, `/cases`, and `/search` returning HTTP 200.
 - Cloud storage/database writes and entity creation remain disabled pending verified restricted `d36_dev` credentials and storage. No remote migration, production change, push, or deployment occurred.
+
+### Ontology moved into Cases — 30 November 2026
+
+- Added Case records / Ontology section tabs to `/cases`; removed Ontology from the top-level sidebar. `/ontology` redirects to `/cases?view=ontology` for old links.
+- Validation: typecheck, lint, unit tests (42/42), production build. Local `/cases` and `/cases?view=ontology` returned HTTP 200; embedded ontology graph appears in the response.
