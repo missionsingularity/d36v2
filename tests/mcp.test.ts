@@ -36,10 +36,11 @@ describe("Singularity MCP protocol", () => {
     });
     expect(result.isError).not.toBe(true);
     expect(result.structuredContent).toMatchObject({ ok: true });
-    const execution = result.structuredContent as { related: string[]; citations: Array<{ document_id: string; version: number }> };
+    const execution = result.structuredContent as { related: string[]; citations: Array<{ document_id: string; version: number; source_type?: string; route?: string }> };
     expect(execution.related).toContain("PEN-NGN-2026-041");
     expect(execution.citations.length).toBeGreaterThan(0);
-    expect(execution.citations.every((citation) => citation.document_id.startsWith("DOC-") && citation.version > 0)).toBe(true);
+    expect(execution.citations.every((citation) => citation.document_id.length > 0 && citation.version > 0 && Boolean(citation.route))).toBe(true);
+    expect(execution.citations.some((citation) => citation.source_type === "pension_case")).toBe(true);
   });
 
   it("lists and reads versioned source and case resources", async () => {

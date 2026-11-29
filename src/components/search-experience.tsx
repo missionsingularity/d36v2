@@ -155,8 +155,8 @@ export function SearchExperience() {
         {message.role === "assistant" && <span className="assistant-mark"><BrandMark size={34}/></span>}
         {message.role === "user" ? <div className="user-bubble">{message.content}{message.attachment && <small className="attachment-chip"><Paperclip size={13}/>{message.attachment.name}</small>}</div> : <div className="assistant-panel"><div className="assistant-answer">{message.content.split(/\n/).map((line, lineIndex) => <p key={lineIndex}>{line.replaceAll("**", "")}</p>)}</div>
           {message.table && <div className="record-table-wrap"><table className="record-table"><caption>{message.table.caption}</caption><thead><tr>{message.table.columns.map((column) => <th key={column.key}>{column.label}</th>)}</tr></thead><tbody>{message.table.rows.map((row, rowIndex) => <tr key={rowIndex}>{message.table!.columns.map((column) => <td key={column.key}>{String(row[column.key] ?? "—")}</td>)}</tr>)}</tbody></table></div>}
-          {(message.citations?.length || message.related?.length) ? <><div className="response-tabs"><button className={activeTab[index] !== "related" ? "selected" : ""} onClick={() => setActiveTab((s) => ({ ...s, [index]: "sources" }))}>Sources{message.citations?.length ? ` (${message.citations.length})` : ""}</button><button className={activeTab[index] === "related" ? "selected" : ""} onClick={() => setActiveTab((s) => ({ ...s, [index]: "related" }))}>Related{message.related?.length ? ` (${message.related.length})` : ""}</button></div>
-            {activeTab[index] === "related" ? <div className="source-list">{message.related?.map((item) => <Link key={item} href={relatedHref(item)} className="source-item"><FolderOpen size={18}/><span><b>{item}</b><small>Open related record</small></span><ArrowRight size={16}/></Link>)}</div> : <div className="source-list">{message.citations?.map((citation) => <SourceItem key={`${citation.document_id}-${citation.version}`} citation={citation}/>)}</div>}</> : null}
+          <div className="response-tabs"><button className={activeTab[index] !== "related" ? "selected" : ""} onClick={() => setActiveTab((s) => ({ ...s, [index]: "sources" }))}>Sources ({message.citations?.length ?? 0})</button><button className={activeTab[index] === "related" ? "selected" : ""} onClick={() => setActiveTab((s) => ({ ...s, [index]: "related" }))}>Related ({message.related?.length ?? 0})</button></div>
+          {activeTab[index] === "related" ? <div className="source-list">{message.related?.length ? message.related.map((item) => <Link key={item} href={relatedHref(item)} className="source-item"><FolderOpen size={18}/><span><b>{item}</b><small>Open related record</small></span><ArrowRight size={16}/></Link>) : <p className="empty-state">No related records were returned for this answer.</p>}</div> : <div className="source-list">{message.citations?.length ? message.citations.map((citation, citationIndex) => <SourceItem key={citationKey(citation, citationIndex)} citation={citation} query={messages.slice(0, index).toReversed().find((item) => item.role === "user")?.content ?? ""}/>) : <p className="empty-state">No verified source reference was returned for this answer.</p>}</div>}
           {(message.actionResults?.length ? message.actionResults.map((item) => item.action) : message.action ? [message.action] : []).map((action, actionIndex) => <div className="response-actions" key={`${action.kind}-${action.case_id}-${actionIndex}`}>
             {action.kind === "draft" && <button className="btn" onClick={() => void saveWorkingDraft(message, index, action, actionIndex)}>Save working draft</button>}
             {action.kind === "task" && <button className="btn btn-primary" onClick={() => void createTask(message, index, action, actionIndex)}>Save task proposal</button>}
@@ -189,9 +189,31 @@ function actionLink(kind: Message["kind"], id: string) {
 
 function relatedHref(id: string) { if (id.startsWith("GRV-")) return `/grievances/${encodeURIComponent(id)}`; if (id.startsWith("DOC-")) return `/documents/${encodeURIComponent(id)}`; if (id.startsWith("AUD-")) return "/logs"; return `/cases/${encodeURIComponent(id)}`; }
 
-function SourceItem({ citation }: { citation: Citation }) {
-  if (citation.source_url) return <a className="source-item" href={citation.source_url} target="_blank" rel="noreferrer noopener"><FileText size={20}/><span><b>{citation.title}</b><small>{citation.section} · Official government source</small></span><span className="source-view">Open ↗</span></a>;
-  return <Link className="source-item" href={`/documents/${encodeURIComponent(citation.document_id)}?version=${citation.version}`}><FileText size={20}/><span><b>{citation.title}</b><small>{citation.section} · Version {citation.version}</small></span><span className="source-view">View</span></Link>;
+function citationKey(citation: Citation, index: number) {
+  return `${citation.source_type ?? "document"}:${citation.document_id}:${citation.version}:${citation.section}:${index}`;
+}
+
+function highlightPassage(passage: string, query: string) {
+  const term = query.trim().split(/\s+/).filter((item) => item.length > 3).sort((a, b) => b.length - a.length)[0];
+  if (!term) return passage;
+  const position = passage.toLocaleLowerCase().indexOf(term.toLocaleLowerCase());
+  if (position < 0) return passage;
+  const start = Math.max(0, position - 80);
+  const end = Math.min(passage.length, position + term.length + 120);
+  const excerpt = passage.slice(start, end);
+  const relative = position - start;
+  return <>{start ? "…" : ""}{excerpt.slice(0, relative)}<mark>{excerpt.slice(relative, relative + term.length)}</mark>{excerpt.slice(relative + term.length)}{end < passage.length ? "…" : ""}</>;
+}
+
+function SourceItem({ citation, query }: { citation: Citation; query: string }) {
+  const Icon = citation.source_type === "pension_case" || citation.source_type === "grievance_case" ? FolderOpen : FileText;
+  const typeLabel = citation.source_type?.replaceAll("_", " ") ?? "document";
+  const classification = citation.source_classification === "synthetic_training" || citation.source_classification === "training" ? "Synthetic training record" : citation.source_classification === "official_public_reference" ? "Official public reference" : "Retrieved source";
+  const metadata = [citation.section, citation.version && !["pension_case", "grievance_case"].includes(citation.source_type ?? "") ? `Version ${citation.version}` : "", citation.issuing_authority, citation.page_reviewed_date ? `Page reviewed ${citation.page_reviewed_date}` : "", classification].filter(Boolean).join(" · ");
+  const contents = <><Icon size={20}/><span><b>{citation.title}</b><small>{metadata || typeLabel}</small>{citation.passage && <span className="source-passage">{highlightPassage(citation.passage, query)}</span>}</span><span className="source-view">{citation.source_url ? "Open ↗" : "View"}</span></>;
+  if (citation.source_url) return <a className="source-item" href={citation.source_url} target="_blank" rel="noreferrer noopener">{contents}</a>;
+  const href = citation.route ?? `/documents/${encodeURIComponent(citation.document_id)}?version=${citation.version}`;
+  return <Link className="source-item" href={href}>{contents}</Link>;
 }
 
 function Composer({ query, setQuery, onSubmit, busy, onStop, attachment, onAttach, inputRef, home = false }: { query: string; setQuery: (value: string) => void; onSubmit: () => void; busy: boolean; onStop: () => void; attachment?: string; onAttach: (file?: File) => void; inputRef: React.RefObject<HTMLTextAreaElement | null>; home?: boolean }) {

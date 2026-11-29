@@ -40,3 +40,11 @@ Before enabling development persistence, provision a server-only database login 
 - Supabase performance advisors reported 37 foreign keys without covering indexes. This is an inventory finding only; no production indexes were changed.
 - No write/read-back verification, 20-scenario Vercel acceptance run, or development preview test was performed in this audit.
 - `npm audit` during dependency installation reported four advisories (two moderate, two high) in the locked dependency tree. No dependency updates were applied.
+
+### Sources, case context and ontology work — 30 November 2026
+
+- Added typed citations for pension cases, grievances, document passages, audit events and the indexed official public references. Citation deduplication now preserves distinct sections/passages; source cards show the record classification, passage context, review date where available, and a working internal or external link.
+- Added `/ontology` with searchable entities and relationships, an interactive React Flow neighborhood graph, record details, and entity/relationship/source views. Its graph is assembled from the existing synthetic training fixtures and the two reviewed public PPG reference pages; counts are computed from those records. No legal rule, case precedent, approval, or operational record was fabricated.
+- Case workspace already contains the six requested tabs (Overview, Precedents, Rules, Documents, Activity, Audit Log). Its Rules/Precedents tabs explicitly show that no verified legal authority is attached; Activity and Audit Log presently use the supplied training audit records. Upload and entity creation remain unavailable until isolated development storage/database writes can be verified.
+- Validation on the local development checkout: `npm.cmd run typecheck` passed; `npm.cmd run lint` passed; `npm.cmd test` passed (42 tests / 10 files); `npm.cmd run build` passed. Local development server is running at `http://localhost:3000`; `/ontology`, `/cases`, and `/search` each returned HTTP 200.
+- No Supabase migration, storage write, GitHub push, or Vercel deployment was attempted. Existing isolation blocker remains: no restricted development credential or verified dev storage bucket, and this branch has not been pushed. Production remains untouched.

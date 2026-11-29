@@ -35,11 +35,41 @@ function asGrievance(row: Row): Row & { id: string; case_id: string | null; disp
 function citations(snapshot: Snapshot, caseIds: string[], explicitIds: string[] = []): AssistantCitation[] {
   const docs = new Map(snapshot.documents.map((doc) => [text(doc.id), doc]));
   const selectedDocs = snapshot.documents.filter((doc) => explicitIds.includes(text(doc.id)) || (doc.case_id != null && caseIds.includes(text(doc.case_id))));
-  return snapshot.passages.flatMap((passage) => {
+  const documentCitations = snapshot.passages.flatMap((passage) => {
     const doc = docs.get(text(passage.document_id));
     if (!doc || !selectedDocs.some((selected) => selected.id === doc.id) || Number(passage.version) !== Number(doc.current_version)) return [];
-    return [{ document_id: text(doc.id), title: text(doc.title), version: Number(passage.version), section: text(passage.section), passage: text(passage.passage) }];
+    return [{
+      document_id: text(doc.id),
+      source_type: "document" as const,
+      source_classification: text(doc.classification),
+      title: text(doc.title),
+      version: Number(passage.version),
+      section: text(passage.section),
+      passage: text(passage.passage),
+      route: `/documents/${encodeURIComponent(text(doc.id))}?version=${Number(passage.version)}`,
+    }];
   });
+  const caseCitations = snapshot.pensions.map(asCase).filter((row) => caseIds.includes(text(row.id)) || caseIds.includes(text(row.case_id))).map((row) => ({
+    document_id: text(row.id),
+    source_type: "pension_case" as const,
+    source_classification: text(row.classification),
+    title: `Pension case ${text(row.case_id)} · ${text(row.pensioner_name)}`,
+    version: 1,
+    section: "Case record",
+    passage: `${text(row.department)} · ${text(row.district)} · ${text(row.stage).replaceAll("_", " ")} · ${text(row.issue).replaceAll("_", " ")}`,
+    route: `/cases/${encodeURIComponent(text(row.case_id) || text(row.id))}`,
+  }));
+  const grievanceCitations = snapshot.grievances.map(asGrievance).filter((row) => caseIds.includes(text(row.id))).map((row) => ({
+    document_id: text(row.id),
+    source_type: "grievance_case" as const,
+    source_classification: text(row.classification),
+    title: `Grievance ${text(row.id)}`,
+    version: 1,
+    section: "Grievance record",
+    passage: `Recorded status: ${text(row.status)}. Received ${text(row.received) || "date not recorded"}. Outcome ${row.outcome_verified ? "verified in the record" : "not verified in the record"}.`,
+    route: `/grievances/${encodeURIComponent(text(row.id))}`,
+  }));
+  return [...caseCitations, ...grievanceCitations, ...documentCitations];
 }
 function withSource(output: Record<string, unknown>) { return { ...output, data_source: "supabase" }; }
 function fail(message: string): ToolExecution { return { ok: false, output: { error: message, data_source: "supabase" }, citations: [], related: [] }; }
@@ -104,7 +134,7 @@ export async function executeDatabaseAssistantTool(name: string, args: unknown):
         unresolved: Boolean(row.unresolved),
         as_of: text(row.as_of) || null,
       }));
-      return { ok: true, output: withSource({ ...summary, by_issue, as_of: new Date().toISOString().slice(0, 10), total_count: rows.length, page, page_size: pageSize, has_more: start + pageRows.length < rows.length, case_ids: rows.map((row) => text(row.case_id)), records }), citations: citations(snapshot, [], ["DOC-013"]), related };
+      return { ok: true, output: withSource({ ...summary, by_issue, as_of: new Date().toISOString().slice(0, 10), total_count: rows.length, page, page_size: pageSize, has_more: start + pageRows.length < rows.length, case_ids: rows.map((row) => text(row.case_id)), records }), citations: citations(snapshot, related, ["DOC-013"]), related };
     }
     if (name === "compare_grievances") {
       const ids = (args as { grievance_ids?: string[] }).grievance_ids ?? [];

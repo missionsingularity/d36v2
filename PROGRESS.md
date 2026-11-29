@@ -264,3 +264,10 @@ Updated: 24 November 2026 (Asia/Kolkata)
 - Latest local development branch commits: `0089180` (schema fail-closed guard and generated-profile cleanup), `621235f` (official Assam source search), and `64a83d1` (source and test documentation). The local branch is clean and three commits ahead of `origin/develop/d36-workflows`.
 - Read back the Vercel environment configuration with values hidden: all four environment names are scoped to Preview on `develop/d36-workflows`; Vercel reports zero deployments for that branch. Production variables and the production website remain untouched.
 - The full optimized build passed again after the final retrieval changes. TypeScript, lint, unit suite (38/38), and seven Playwright scenario assertions passed; Playwright shutdown did not complete cleanly as recorded above.
+
+### Sources, case context and ontology — 30 November 2026
+
+- Added typed source citations for cases, grievances, documents/passages, audit records, and indexed official public references. Kept passages distinct during response merging and added source classification, context, verified link and review date where present.
+- Added searchable `/ontology` graph and entity/relationship/source views from existing training fixtures and the reviewed Assam public-reference index. The case workspace already has six tabs and explicitly leaves legal precedent/rule content empty where no verified authority is linked.
+- Validation: typecheck, lint, all unit tests (42/42), production build; local server running at `http://localhost:3000`, with `/ontology`, `/cases`, and `/search` returning HTTP 200.
+- Cloud storage/database writes and entity creation remain disabled pending verified restricted `d36_dev` credentials and storage. No remote migration, production change, push, or deployment occurred.

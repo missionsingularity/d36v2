@@ -10,7 +10,7 @@ import {
   primaryCase,
 } from "@/lib/demo/data";
 import { assessKnowledgeChange, calculateBacklog, compareGrievanceDisposals, summarizeAudit } from "./workflows";
-import { searchOfficialSources } from "@/lib/knowledge/official-sources";
+import { officialSourcePages, searchOfficialSources } from "@/lib/knowledge/official-sources";
 
 const searchArgs = z.object({
   query: z.string().trim().min(1).max(300),
@@ -86,14 +86,74 @@ export const assistantFunctionDeclarations = [
   },
 ] as const;
 
-export type AssistantCitation = { document_id: string; title: string; version: number; section: string; passage: string; source_url?: string };
+export type AssistantCitation = {
+  document_id: string;
+  source_type?: "pension_case" | "grievance_case" | "document" | "service_record" | "government_order" | "official_reference" | "employee" | "office" | "audit_event";
+  source_classification?: string;
+  title: string;
+  version: number;
+  section: string;
+  passage: string;
+  issuing_authority?: string;
+  route?: string;
+  source_url?: string;
+  page_reviewed_date?: string;
+};
 export type PreparedAction = { kind: "draft" | "task" | "meeting"; case_id: string; title: string; description: string; assignee_id: string; due_date?: string };
 export type ToolExecution = { ok: true; output: Record<string, unknown>; citations: AssistantCitation[]; related: string[]; action?: PreparedAction } | { ok: false; output: Record<string, unknown>; citations: AssistantCitation[]; related: string[] };
 
 const tokens = (query: string) => [...new Set(query.toLocaleLowerCase().match(/[\p{L}\p{N}-]{2,}/gu) ?? [])];
-const citationFor = (source: (typeof demoSources)[number]): AssistantCitation => ({ document_id: source.id, title: source.title, version: source.version, section: source.logical_location, passage: source.passage });
+const citationFor = (source: (typeof demoSources)[number]): AssistantCitation => ({
+  document_id: source.id,
+  source_type: /service book|leave register|service verification/i.test(source.title) ? "service_record" : /order|memorandum|notice/i.test(source.title) ? "government_order" : "document",
+  source_classification: source.classification === "training" ? "synthetic_training" : source.classification,
+  title: source.title,
+  version: source.version,
+  section: source.logical_location,
+  passage: source.passage,
+  route: `/documents/${encodeURIComponent(source.id)}?version=${source.version}`,
+});
 const citationsFor = (ids: string[]) => demoSources.filter((source) => ids.includes(source.id)).map(citationFor);
 const sourceIdsForCase = (caseId: string, caseAlias?: string) => demoSources.filter((source) => source.proposal_id === caseId || (caseAlias && source.proposal_id === caseAlias)).map((source) => source.id);
+
+function pensionCitation(record: (typeof demoPensions)[number]): AssistantCitation {
+  return {
+    document_id: record.id,
+    source_type: "pension_case",
+    source_classification: "synthetic_training",
+    title: `Pension case ${record.case_id ?? record.id} · ${record.pensioner_name}`,
+    version: 1,
+    section: "Case record",
+    passage: `${record.department} · ${record.district} · ${record.stage.replaceAll("_", " ")} · ${record.issue?.replaceAll("_", " ") ?? "No issue recorded"}${record.unresolved ? " · unresolved in training record" : ""}`,
+    route: `/cases/${encodeURIComponent(record.case_id ?? record.id)}`,
+  };
+}
+
+function grievanceCitation(record: (typeof demoGrievances)[number]): AssistantCitation {
+  return {
+    document_id: record.id,
+    source_type: "grievance_case",
+    source_classification: "synthetic_training",
+    title: `Grievance ${record.id}`,
+    version: 1,
+    section: "Grievance record",
+    passage: `Recorded status: ${record.status}. Received ${record.received || "date not recorded"}. Outcome ${record.outcome_verified ? "verified in the record" : "not verified in the record"}.`,
+    route: `/grievances/${encodeURIComponent(record.id)}`,
+  };
+}
+
+function auditCitation(record: (typeof demoAuditEvents)[number]): AssistantCitation {
+  return {
+    document_id: record.id,
+    source_type: "audit_event",
+    source_classification: "synthetic_training",
+    title: `Recorded event ${record.id}`,
+    version: 1,
+    section: record.action.replaceAll("_", " "),
+    passage: `${record.timestamp} · ${record.decision}${record.external_disclosure_confirmed ? " · external disclosure marked in source record" : ""}`,
+    route: "/logs",
+  };
+}
 
 type SearchRecord = { id: string; category: string; title: string; summary: string; related?: string[]; sourceIds?: string[] };
 
@@ -140,7 +200,13 @@ export function executeAssistantTool(name: string, rawArgs: unknown): ToolExecut
     const parsed = officialSearchArgs.safeParse(rawArgs);
     if (!parsed.success) return { ok: false, output: { error: "Search with at least two characters and a maximum of 300." }, ...empty };
     const matches = searchOfficialSources(parsed.data.query, parsed.data.limit);
-    const citations: AssistantCitation[] = matches.map((match) => ({ ...match }));
+    const citations: AssistantCitation[] = matches.map((match) => ({
+      ...match,
+      source_type: "official_reference",
+      source_classification: "official_public_reference",
+      issuing_authority: "Pension & Public Grievances Department, Government of Assam",
+      page_reviewed_date: officialSourcePages.find((page) => page.id === match.document_id)?.page_reviewed_date,
+    }));
     return {
       ok: true,
       output: { count: matches.length, records: matches, data_source: "official_government_pages", ranking: "BM25 (k1=1.2, b=0.75) over reviewed passages" },
@@ -153,14 +219,25 @@ export function executeAssistantTool(name: string, rawArgs: unknown): ToolExecut
     if (!parsed.success) return { ok: false, output: { error: "The search request did not match the permitted fields." }, ...empty };
     const results = searchRecords(parsed.data.query, parsed.data.scope, parsed.data.limit);
     const sourceIds = [...new Set(results.flatMap((record) => record.sourceIds ?? []))];
-    return { ok: true, output: { count: results.length, records: results }, citations: citationsFor(sourceIds), related: [...new Set(results.flatMap((record) => record.related ?? []))] };
+    const recordCitations = results.flatMap((result) => {
+      if (result.category === "pension") {
+        const record = demoPensions.find((item) => item.id === result.id);
+        return record ? [pensionCitation(record)] : [];
+      }
+      if (result.category === "grievance") {
+        const record = demoGrievances.find((item) => item.id === result.id);
+        return record ? [grievanceCitation(record)] : [];
+      }
+      return [];
+    });
+    return { ok: true, output: { count: results.length, records: results }, citations: [...recordCitations, ...citationsFor(sourceIds)], related: [...new Set(results.flatMap((record) => record.related ?? []))] };
   }
   if (name === "get_pension_case") {
     const parsed = caseArgs.safeParse(rawArgs);
     if (!parsed.success) return { ok: false, output: { error: "Provide a case ID or pensioner name." }, ...empty };
     const record = findCase(parsed.data.case_id);
     if (!record) return { ok: true, output: { found: false, message: "No matching pension case is present in the available workspace records." }, ...empty };
-    const citations = citationsFor(sourceIdsForCase(record.id, record.case_id));
+    const citations = [pensionCitation(record), ...citationsFor(sourceIdsForCase(record.id, record.case_id))];
     const context = record.id === primaryCase.id ? demoSources.filter((source) => ["DOC-001", "DOC-002", "DOC-003", "DOC-004", "DOC-008", "DOC-009"].includes(source.id)).map(citationFor) : citations;
     return { ok: true, output: { found: true, case: record }, citations: context, related: [record.id, record.case_id ?? record.id] };
   }
@@ -171,20 +248,20 @@ export function executeAssistantTool(name: string, rawArgs: unknown): ToolExecut
     const records = parsed.data.unresolved_only ? selected.filter((record) => record.unresolved) : selected;
     const summary = calculateBacklog(records.map((record) => ({ ...record, late_objection: Boolean(record.late_objection), visible_before_retirement: Boolean(record.visible_before_retirement) })));
     const issues = records.reduce<Record<string, number>>((counts, record) => { const issue = record.issue ?? "unspecified"; counts[issue] = (counts[issue] ?? 0) + 1; return counts; }, {});
-    return { ok: true, output: { ...summary, by_issue: issues, as_of: "2026-11-24", case_ids: records.map((record) => record.case_id ?? record.id) }, citations: citationsFor(["DOC-013"]), related: records.slice(0, 50).map((record) => record.case_id ?? record.id) };
+    return { ok: true, output: { ...summary, by_issue: issues, as_of: "2026-11-24", case_ids: records.map((record) => record.case_id ?? record.id) }, citations: [...records.slice(0, 8).map(pensionCitation), ...citationsFor(["DOC-013"])], related: records.slice(0, 50).map((record) => record.case_id ?? record.id) };
   }
   if (name === "compare_grievances") {
     const parsed = grievancesArgs.safeParse(rawArgs);
     if (!parsed.success) return { ok: false, output: { error: "Provide one or more exact grievance IDs." }, ...empty };
     const records = demoGrievances.filter((record) => parsed.data.grievance_ids.includes(record.id));
     const comparison = compareGrievanceDisposals(records);
-    return { ok: true, output: { ...comparison, not_found: parsed.data.grievance_ids.filter((id) => !records.some((record) => record.id === id)) }, citations: citationsFor(["DOC-010", "DOC-011", "DOC-012"]), related: [...new Set(records.flatMap((record) => [record.id, ...(record.case_id ? [record.case_id] : [])]))] };
+    return { ok: true, output: { ...comparison, not_found: parsed.data.grievance_ids.filter((id) => !records.some((record) => record.id === id)) }, citations: [...records.map(grievanceCitation), ...citationsFor(["DOC-010", "DOC-011", "DOC-012"])], related: [...new Set(records.flatMap((record) => [record.id, ...(record.case_id ? [record.case_id] : [])]))] };
   }
   if (name === "query_audit") {
     const parsed = auditArgs.safeParse(rawArgs);
     if (!parsed.success) return { ok: false, output: { error: "The audit query was invalid." }, ...empty };
     const events = demoAuditEvents.filter((event) => (!parsed.data.proposal_id || event.proposal_id === parsed.data.proposal_id) && (!parsed.data.from || event.timestamp.slice(0, 10) >= parsed.data.from) && (!parsed.data.to || event.timestamp.slice(0, 10) <= parsed.data.to));
-    return { ok: true, output: { ...summarizeAudit(events), events }, citations: citationsFor(["DOC-015", "DOC-016"]), related: events.map((event) => event.id) };
+    return { ok: true, output: { ...summarizeAudit(events), events }, citations: [...events.slice(0, 10).map(auditCitation), ...citationsFor(["DOC-015", "DOC-016"])], related: events.map((event) => event.id) };
   }
   if (name === "assess_knowledge_change") {
     const parsed = knowledgeArgs.safeParse(rawArgs);
@@ -219,6 +296,12 @@ export function localSearchAnswer(query: string) {
     records.length ? `Synthetic training records (${records.length}):\n${lines.join("\n\n")}` : "No matching synthetic training records were found.",
     official.length ? `Official Government of Assam references (${official.length}):\n${officialLines.join("\n\n")}` : "No matching official Government of Assam passages were found in the reviewed local source index.",
   ];
-  const citations = [...result.citations, ...official.map((source) => ({ ...source }))];
+  const citations = [...result.citations, ...official.map((source) => ({
+    ...source,
+    source_type: "official_reference" as const,
+    source_classification: "official_public_reference",
+    issuing_authority: "Pension & Public Grievances Department, Government of Assam",
+    page_reviewed_date: officialSourcePages.find((page) => page.id === source.document_id)?.page_reviewed_date,
+  }))];
   return { answer: `${sections.join("\n\n")}\n\nPublic reference passages are separate from synthetic case data. Check the official source before relying on current rules or procedures.`, citations, related: result.related, kind: "finding" as const };
 }

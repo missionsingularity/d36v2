@@ -1,9 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { backlogRequestArguments, isRetryableGeminiError, POST } from "./route";
+import { backlogRequestArguments, isRetryableGeminiError, mergeCitations, POST } from "./route";
 
 afterEach(() => vi.unstubAllEnvs());
 
 describe("chat reliability helpers", () => {
+  it("keeps distinct passages and record references while dropping exact duplicate citations", () => {
+    const first = { document_id: "DOC-1", source_type: "document" as const, title: "Service Book", version: 1, section: "Page 2", passage: "Appointment on 1 December." };
+    const second = { ...first, section: "Page 4", passage: "Leave recorded in 2004." };
+    const caseReference = { ...first, document_id: "CASE-1", source_type: "pension_case" as const, title: "Pension case CASE-1", route: "/cases/CASE-1" };
+    const merged = mergeCitations([first], [first, second, caseReference]);
+
+    expect(merged).toHaveLength(3);
+    expect(merged.map((citation) => citation.section)).toEqual(["Page 2", "Page 4", "Page 2"]);
+  });
+
   it("limits an ordinary backlog answer while preserving district scope", () => {
     expect(backlogRequestArguments("How many unresolved pension cases are in Nalbari district?")).toEqual({
       district: "Nalbari", unresolved_only: true, page: 1, page_size: 30,

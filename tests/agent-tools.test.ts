@@ -2,13 +2,15 @@ import { describe, expect, it } from "vitest";
 import { executeAssistantTool } from "@/lib/agent/tools";
 
 describe("validated assistant tools", () => {
-  it("searches the supplied pension records and returns only manifest citations", () => {
+  it("searches supplied cases and returns case references plus linked source passages", () => {
     const result = executeAssistantTool("search_records", { query: "Pranab Kumar Deka", scope: "all", limit: 5 });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.related).toContain("PEN-NGN-2026-041");
     expect(result.citations.length).toBeGreaterThan(0);
-    expect(result.citations.every((citation) => citation.document_id.startsWith("DOC-"))).toBe(true);
+    expect(result.citations.some((citation) => citation.source_type === "pension_case" && citation.route?.includes("SG-PPG-2026-00481"))).toBe(true);
+    expect(result.citations.some((citation) => citation.source_type === "service_record" || citation.source_type === "government_order")).toBe(true);
+    expect(result.citations.every((citation) => citation.source_classification === "synthetic_training")).toBe(true);
   });
 
   it("calculates the unresolved cohort from records instead of fixed answer text", () => {

@@ -102,9 +102,19 @@ async function* streamAnswerWithFallback(ai: GoogleGenAI, primaryModel: string, 
   }
 }
 
-function mergeCitations(existing: AssistantCitation[], incoming: AssistantCitation[]) {
+export function mergeCitations(existing: AssistantCitation[], incoming: AssistantCitation[]) {
   const citations = new Map<string, AssistantCitation>();
-  for (const citation of [...existing, ...incoming]) citations.set(`${citation.document_id}:${citation.version}`, citation);
+  for (const citation of [...existing, ...incoming]) {
+    const key = JSON.stringify([
+      citation.source_type ?? "document",
+      citation.document_id,
+      citation.version,
+      citation.section,
+      citation.passage,
+      citation.source_url,
+    ]);
+    if (!citations.has(key)) citations.set(key, citation);
+  }
   return [...citations.values()];
 }
 

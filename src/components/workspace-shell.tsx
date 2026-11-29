@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Bell, ChevronDown, CircleHelp, FileText, Layers3, MessageSquare, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Trash2, Workflow } from "lucide-react";
+import { Bell, ChevronDown, CircleHelp, FileText, Layers3, MessageSquare, MoreHorizontal, Network, Pencil, Plus, Search, SlidersHorizontal, Trash2, Workflow } from "lucide-react";
 import type { WorkspaceProfile } from "@/lib/auth/context";
 import { demoPeople, DEMO_STORAGE_KEYS, type DemoConversation } from "@/lib/demo/data";
 import { BrandMark } from "@/components/brand-mark";
@@ -16,6 +16,7 @@ const navigation = [
   { href: "/search", label: "Search", icon: Search },
   { href: "/cases", label: "Cases", icon: Layers3 },
   { href: "/documents", label: "Documents", icon: FileText },
+  { href: "/ontology", label: "Ontology", icon: Network },
   { href: "/workflows", label: "Workflows", icon: Workflow },
   { href: "/logs", label: "Logs", icon: SlidersHorizontal },
 ];
@@ -68,7 +69,7 @@ export function WorkspaceShell({ profile, children }: { profile: WorkspaceProfil
     if (person) setSelectedProfile({ employee_id: person.id, name: person.name, designation: person.designation, office_id: person.office_id, role: person.role });
   }
 
-  const section = pathname === "/search" ? "Search" : navigation.find((item) => item.href === pathname)?.label ?? ({ "/cases": "Cases", "/documents": "Documents", "/workflows": "Workflows", "/logs": "Logs", "/work": "Tasks", "/tasks": "Tasks", "/calendar": "Calendar", "/notifications": "Notifications", "/profile": "Profile", "/help": "Help", "/apps": "Apps", "/people": "People" } as Record<string, string>)[pathname] ?? "Workspace";
+  const section = pathname === "/search" ? "Search" : navigation.find((item) => item.href === pathname)?.label ?? ({ "/cases": "Cases", "/documents": "Documents", "/ontology": "Ontology", "/workflows": "Workflows", "/logs": "Logs", "/work": "Tasks", "/tasks": "Tasks", "/calendar": "Calendar", "/notifications": "Notifications", "/profile": "Profile", "/help": "Help", "/apps": "Apps", "/people": "People" } as Record<string, string>)[pathname] ?? "Workspace";
   const recent = [...conversations].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 12);
 
   return <div className="workspace">
@@ -81,7 +82,7 @@ export function WorkspaceShell({ profile, children }: { profile: WorkspaceProfil
     </header>
     <aside className={`sidebar ${collapsed ? "collapsed" : ""}`}>
       <button className="sidebar-collapse" onClick={() => setCollapsed((value) => !value)} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"}>{collapsed ? "›" : "‹"}</button>
-      <nav className="nav" aria-label="Main navigation">{navigation.map(({ href, label, icon: Icon, newChat }) => { const key = ({ "New chat": "nav.newChat", Search: "nav.search", Cases: "nav.cases", Documents: "nav.documents", Workflows: "nav.workflows", Logs: "nav.logs" } as const)[label]!; const text = translate(language, key); return <button key={label} onClick={newChat ? startChat : () => router.push(href)} aria-label={text} title={collapsed ? text : undefined} aria-current={(!newChat && href !== "/search" && pathname === href) || (newChat && pathname === "/search") ? "page" : undefined} className={`nav-link ${((!newChat && href !== "/search" && pathname === href) || (newChat && pathname === "/search")) ? "active" : ""}`}><Icon aria-hidden="true"/><span>{text}</span>{newChat && <Pencil className="nav-pencil" size={17}/>}</button>; })}</nav>
+      <nav className="nav" aria-label="Main navigation">{navigation.map(({ href, label, icon: Icon, newChat }) => { const key = ({ "New chat": "nav.newChat", Search: "nav.search", Cases: "nav.cases", Documents: "nav.documents", Ontology: "nav.ontology", Workflows: "nav.workflows", Logs: "nav.logs" } as const)[label]!; const text = translate(language, key); return <button key={label} onClick={newChat ? startChat : () => router.push(href)} aria-label={text} title={collapsed ? text : undefined} aria-current={(!newChat && href !== "/search" && pathname === href) || (newChat && pathname === "/search") ? "page" : undefined} className={`nav-link ${((!newChat && href !== "/search" && pathname === href) || (newChat && pathname === "/search")) ? "active" : ""}`}><Icon aria-hidden="true"/><span>{text}</span>{newChat && <Pencil className="nav-pencil" size={17}/>}</button>; })}</nav>
       <div className="recent-heading"><span>{translate(language, "nav.recent")}</span><button aria-label={translate(language, "nav.newChat")} title={translate(language, "nav.newChat")} onClick={startChat}><Plus size={16}/></button></div>
       <div className="recent-list">{recent.length ? recent.map((conversation) => <div className="recent-row" key={conversation.id}><button className="recent-open" onClick={() => openConversation(conversation.id)}><MessageSquare size={16}/><span><b>{conversation.title || "New conversation"}</b><small>{relativeDate(conversation.updatedAt)}</small></span></button><details className="recent-menu"><summary aria-label="Conversation options"><MoreHorizontal size={16}/></summary><div><button onClick={() => { const title = window.prompt("Rename this conversation", conversation.title); if (title?.trim()) renameConversation(conversation.id, title.trim()); }}>Rename</button><button onClick={() => deleteConversation(conversation.id)}><Trash2 size={13}/>Delete chat</button></div></details></div>) : <p className="recent-empty">Your recent conversations will appear here.</p>}</div>
       <div className="sidebar-bottom"><span className={`sync-dot ${syncState}`}/><span>{syncState === "cloud" ? "Workspace synced" : syncState === "syncing" ? "Syncing records…" : syncState === "error" ? "Local workspace · sync unavailable" : "Offline workspace"}</span><small>{storageNotice || (syncState === "cloud" ? "Changes are shared with this workspace" : "Changes stay in this browser until cloud sync is configured")}</small><span className="training-label">Synthetic training data</span></div>
