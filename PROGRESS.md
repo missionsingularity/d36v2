@@ -276,3 +276,10 @@ Updated: 24 November 2026 (Asia/Kolkata)
 
 - Added Case records / Ontology section tabs to `/cases`; removed Ontology from the top-level sidebar. `/ontology` redirects to `/cases?view=ontology` for old links.
 - Validation: typecheck, lint, unit tests (42/42), production build. Local `/cases` and `/cases?view=ontology` returned HTTP 200; embedded ontology graph appears in the response.
+
+### Reference-style new chat and complete search history — 30 November 2026
+
+- Tuned the unified new-chat home to match the supplied Singularity reference: centered welcome and prompt, broad rounded composer, bottom wave treatment, and compact profile menu with the requested workspace links.
+- Search now opens a saved-chat history view with text search across conversation titles, messages, attachments and citations, plus a related-files list linked to each conversation. The sidebar retains all saved chats instead of truncating the list, and conversation saving no longer drops records after 50 items.
+- Validation: TypeScript, lint, unit tests (42/42), and optimized production build passed. Local `/search` and `/search?mode=history` returned HTTP 200 and rendered the expected home/history content.
+- No database, Supabase, or production deployment changes were made. Development branch checkpoint is ready for push and automatic Vercel Preview.

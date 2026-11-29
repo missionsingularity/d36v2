@@ -414,3 +414,41 @@ html[data-theme="dark"] .header-brand,html[data-theme="dark"] .profile-menu-item
 .case-area-tabs a {position:relative;padding:10px 14px;color:#556174;text-decoration:none;font-size:13px}
 .case-area-tabs a.selected {color:#0954c8;font-weight:650}
 .case-area-tabs a.selected::after {position:absolute;right:8px;bottom:-5px;left:8px;height:2px;background:var(--primary);content:""}
+
+/* Match the reference's centered new chat and searchable saved history. */
+.search-home {min-height:calc(100vh - 80px);justify-content:flex-start;padding-top:130px}
+.welcome-brand {gap:12px;margin:18px 0 24px;font-size:44px}
+.welcome-title {margin-bottom:72px;font-size:42px}
+.composer-home {width:min(100%,1128px);min-height:98px;border-radius:19px}
+.wave-decoration {height:230px}
+.profile-menu[open]>.profile-select>svg {transform:rotate(180deg)}
+.profile-select>svg {transition:transform .16s ease}
+.profile-menu-items {min-width:270px;padding:8px}
+.profile-menu-items a {display:flex;align-items:center;gap:12px;min-height:42px;padding:9px 11px;font-size:14px}
+.profile-menu-items a svg {flex:none;color:#27364b}
+.profile-menu-items a:hover {background:#edf4ff}
+.profile-menu-items hr {width:100%;margin:5px 0;border:0;border-top:1px solid var(--border)}
+.search-history {min-height:calc(100vh - 136px);padding:30px 8px 50px}
+.history-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:18px}
+.history-heading h1 {margin:5px 0 0;font-size:30px;letter-spacing:-.03em}
+.history-heading p {margin:8px 0 0;color:var(--secondary);font-size:14px}
+.history-search {display:flex;align-items:center;gap:12px;width:min(100%,950px);min-height:58px;margin:28px auto 22px;padding:0 18px;border:1.5px solid #8aacec;border-radius:16px;background:#fff;color:#344054;box-shadow:0 4px 14px #1e4f9210}
+.history-search input {width:100%;border:0;outline:0;background:transparent;color:var(--foreground);font-size:16px}
+.history-search input::placeholder {color:#788398}
+.history-results {display:grid;grid-template-columns:minmax(0,1.1fr) minmax(300px,.9fr);gap:18px}
+.history-result-panel {min-width:0;padding:16px;border:1px solid var(--border);border-radius:12px;background:#fff}
+.history-section-heading {display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.history-section-heading h2 {margin:0;font-size:16px}
+.history-section-heading span {display:grid;place-items:center;min-width:27px;height:25px;padding:0 7px;border-radius:99px;background:#edf4ff;color:#1758c9;font-size:11px;font-weight:650}
+.history-chat-row,.history-file-row {display:flex;align-items:center;gap:12px;width:100%;min-height:68px;padding:11px 7px;border:0;border-bottom:1px solid #edf0f4;background:transparent;text-align:left;color:var(--foreground)}
+.history-chat-row {cursor:pointer}
+.history-chat-row:hover,.history-file-row:hover {background:#f6f9ff}
+.history-chat-row:last-child,.history-file-row:last-child {border-bottom:0}
+.history-icon {display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:10px;background:#edf4ff;color:#1858be}
+.history-chat-copy {display:grid;min-width:0;flex:1;gap:4px}
+.history-chat-copy b {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:620}
+.history-chat-copy small {overflow:hidden;color:var(--secondary);text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:1.35}
+.history-file-row {text-decoration:none}
+.history-empty {padding:22px 8px;color:var(--secondary);font-size:13px}
+@media(max-width:850px){.search-home{padding-top:95px}.history-results{grid-template-columns:1fr}.history-heading h1{font-size:25px}}
+@media(max-width:620px){.search-home{min-height:calc(100dvh - 144px);padding-top:68px}.welcome-brand{gap:8px;margin:14px 0 17px;font-size:31px}.welcome-title{margin-bottom:36px;font-size:26px}.composer-home{min-height:61px}.wave-decoration{height:130px}.search-history{padding:18px 0 35px}.history-search{min-height:54px;margin:19px auto 14px;padding-inline:12px}.history-search input{font-size:14px}.history-heading{align-items:flex-start;flex-direction:column}.history-result-panel{padding:11px}}

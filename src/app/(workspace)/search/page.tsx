@@ -1,9 +1,10 @@
 import { SearchExperience } from "@/components/search-experience";
 
-export default function SearchPage() {
+export default async function SearchPage({ searchParams }: { searchParams: Promise<{ mode?: string }> }) {
+  const { mode } = await searchParams;
   return (
     <section className="content">
-      <SearchExperience />
+      <SearchExperience initialHistoryMode={mode === "history"}/>
     </section>
   );
 }

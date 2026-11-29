@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { ArrowRight, FilePlus2, FolderOpen, Gavel, LoaderCircle, Paperclip, Search, Square, FileText, PencilLine, Download } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, FilePlus2, FolderOpen, LoaderCircle, MessageSquare, Paperclip, Search, Square, FileText, Download } from "lucide-react";
 import type { DemoConversationMessage } from "@/lib/demo/data";
-import { DEMO_STORAGE_KEYS, demoPeople } from "@/lib/demo/data";
+import { DEMO_STORAGE_KEYS, demoPeople, demoSources, type DemoConversation } from "@/lib/demo/data";
 import { BrandMark } from "@/components/brand-mark";
 import { readConversations, saveConversation, saveDraft, saveTask, saveMeeting, readDrafts, recordDemoExport, type PersistenceReceipt } from "@/lib/demo/store";
 import type { Language } from "@/lib/demo/i18n";
@@ -14,16 +14,13 @@ type Citation = NonNullable<DemoConversationMessage["citations"]>[number];
 type ConversationContext = { case_ids: string[]; document_ids: string[]; version_ids: string[]; task_ids: string[]; approval_ids: string[] };
 type ActionCardResult = { action: PreparedAction; status: "awaiting_explicit_confirmation"; verified: false; receipt: null };
 type Message = DemoConversationMessage & { kind?: "finding" | "draft" | "task" | "meeting"; related?: string[]; action?: PreparedAction; actionResults?: ActionCardResult[]; context?: ConversationContext; attachment?: { name: string; text: string } };
-const suggestions = [
-  { label: "Check applicable rules", prompt: "Check the applicable rules for Pranab Kumar Deka's pension case.", icon: FileText },
-  { label: "Find past precedents", prompt: "Find past precedents related to this pension case.", icon: Gavel },
-  { label: "Draft office note", prompt: "Draft a verification request for Pranab Kumar Deka.", icon: PencilLine },
-  { label: "View related records", prompt: "Show the related case, grievance and source records for Pranab Kumar Deka.", icon: FolderOpen },
-];
-
-export function SearchExperience() {
+export function SearchExperience({ initialHistoryMode = false }: { initialHistoryMode?: boolean }) {
   const [query, setQuery] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
+  const [savedConversations, setSavedConversations] = useState<DemoConversation[]>([]);
+  const [historyMode, setHistoryMode] = useState(initialHistoryMode);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [historyQuery, setHistoryQuery] = useState("");
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [streamingAnswer, setStreamingAnswer] = useState("");
@@ -41,6 +38,9 @@ export function SearchExperience() {
   useEffect(() => {
     function restoreFromUrl() {
       const params = new URLSearchParams(window.location.search);
+      setHistoryMode(params.get("mode") === "history");
+      setSavedConversations(readConversations());
+      setHistoryLoaded(true);
       const caseId = params.get("case");
       if (caseId) { setQuery(`Review pension case ${caseId}`); return; }
       const savedPersona = window.localStorage.getItem(DEMO_STORAGE_KEYS.persona);
@@ -52,20 +52,25 @@ export function SearchExperience() {
       const found = readConversations().find((item) => item.id === id);
       if (found) { const restored = found.messages as Message[]; setConversationId(found.id); setMessages(restored); setStructuredContext(restored.toReversed().find((message) => message.context)?.context ?? { case_ids: [], document_ids: [], version_ids: [], task_ids: [], approval_ids: [] }); setQuery(""); setError(""); }
     }
-    const onNew = () => { aborter.current?.abort(); setConversationId(null); setMessages([]); setQuery(""); setError(""); window.history.replaceState(null, "", "/search"); };
+    const onNew = () => { aborter.current?.abort(); setHistoryMode(false); window.dispatchEvent(new CustomEvent("singularity:search-mode", { detail: false })); setConversationId(null); setMessages([]); setQuery(""); setError(""); window.history.replaceState(null, "", "/search"); };
+    const onHistory = () => { aborter.current?.abort(); setHistoryMode(true); setHistoryLoaded(true); window.dispatchEvent(new CustomEvent("singularity:search-mode", { detail: true })); setMessages([]); setConversationId(null); setQuery(""); setSavedConversations(readConversations()); };
+    const onStore = () => { setSavedConversations(readConversations()); setHistoryLoaded(true); };
     const onOpen = (event: Event) => {
       const id = (event as CustomEvent<string>).detail;
       const found = readConversations().find((item) => item.id === id);
-      if (found) { const restored = found.messages as Message[]; setConversationId(found.id); setMessages(restored); setStructuredContext(restored.toReversed().find((message) => message.context)?.context ?? { case_ids: [], document_ids: [], version_ids: [], task_ids: [], approval_ids: [] }); setQuery(""); setError(""); }
+      if (found) { const restored = found.messages as Message[]; setHistoryMode(false); window.dispatchEvent(new CustomEvent("singularity:search-mode", { detail: false })); setConversationId(found.id); setMessages(restored); setStructuredContext(restored.toReversed().find((message) => message.context)?.context ?? { case_ids: [], document_ids: [], version_ids: [], task_ids: [], approval_ids: [] }); setQuery(""); setError(""); }
     };
     const onProfile = (event: Event) => { const value = (event as CustomEvent<{ name?: string }>).detail; if (value.name) setOfficerName(value.name); };
     const onSettings = (event: Event) => { const value = (event as CustomEvent<{ responseLanguage?: Language }>).detail; setResponseLanguage(value.responseLanguage ?? "en"); };
     restoreFromUrl();
     window.addEventListener("singularity:new-chat", onNew);
+    window.addEventListener("singularity:history-view", onHistory);
     window.addEventListener("singularity:open-conversation", onOpen);
+    window.addEventListener("singularity:store", onStore);
+    window.addEventListener("storage", onStore);
     window.addEventListener("singularity:profile", onProfile);
     window.addEventListener("singularity:settings", onSettings);
-    return () => { window.removeEventListener("singularity:new-chat", onNew); window.removeEventListener("singularity:open-conversation", onOpen); window.removeEventListener("singularity:profile", onProfile); window.removeEventListener("singularity:settings", onSettings); aborter.current?.abort(); };
+    return () => { window.removeEventListener("singularity:new-chat", onNew); window.removeEventListener("singularity:history-view", onHistory); window.removeEventListener("singularity:open-conversation", onOpen); window.removeEventListener("singularity:store", onStore); window.removeEventListener("storage", onStore); window.removeEventListener("singularity:profile", onProfile); window.removeEventListener("singularity:settings", onSettings); aborter.current?.abort(); };
   }, []);
 
   async function send(value = query) {
@@ -142,13 +147,35 @@ export function SearchExperience() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "The file could not be generated."); }
   }
 
+  const filesByConversation = useMemo(() => new Map(savedConversations.map((conversation) => [conversation.id, conversationFiles(conversation)])), [savedConversations]);
+  const matchingHistory = useMemo(() => {
+    const needle = historyQuery.trim().toLocaleLowerCase();
+    return savedConversations.filter((conversation) => {
+      if (!needle) return true;
+      const messageText = conversation.messages.map((message) => `${message.content} ${(message as Message).attachment?.name ?? ""} ${(message as Message).citations?.map((item) => `${item.title} ${item.passage}`).join(" ") ?? ""}`).join(" ");
+      const fileText = (filesByConversation.get(conversation.id) ?? []).map((file) => `${file.title} ${file.subtitle}`).join(" ");
+      return `${conversation.title} ${messageText} ${fileText}`.toLocaleLowerCase().includes(needle);
+    });
+  }, [filesByConversation, historyQuery, savedConversations]);
+  const historyFiles = useMemo(() => matchingHistory.flatMap((conversation) => filesByConversation.get(conversation.id) ?? []), [filesByConversation, matchingHistory]);
+  if (historyMode) return <div className="search-history">
+    <div className="history-heading"><div><div className="eyebrow">Singularity workspace</div><h1>Search chats and files</h1><p>Find a conversation, attachment or source linked to your saved chats.</p></div><span className="pill">{savedConversations.length} chats</span></div>
+    <label className="history-search"><Search size={21}/><input value={historyQuery} onChange={(event) => setHistoryQuery(event.target.value)} placeholder="Search messages, chat titles and files" aria-label="Search chats and files" autoFocus/></label>
+    <div className="history-results">
+      <section className="history-result-panel"><div className="history-section-heading"><h2>Chat history</h2><span>{matchingHistory.length}</span></div>
+        {!historyLoaded ? <p className="history-empty">Loading saved chats…</p> : matchingHistory.length ? matchingHistory.map((conversation) => <button className="history-chat-row" key={conversation.id} onClick={() => { window.dispatchEvent(new CustomEvent("singularity:open-conversation", { detail: conversation.id })); window.history.pushState(null, "", `/search?conversation=${encodeURIComponent(conversation.id)}`); setHistoryMode(false); window.dispatchEvent(new CustomEvent("singularity:search-mode", { detail: false })); }}><span className="history-icon"><MessageSquare size={18}/></span><span className="history-chat-copy"><b>{conversation.title || "New chat"}</b><small>{historyPreview(conversation)}</small><small>{(filesByConversation.get(conversation.id) ?? []).length} related files · {relativeConversationDate(conversation.updatedAt)}</small></span><ArrowRight size={17}/></button>) : <p className="history-empty">No chats match that search.</p>}
+      </section>
+      <section className="history-result-panel"><div className="history-section-heading"><h2>Related files</h2><span>{historyFiles.length}</span></div>
+        {!historyLoaded ? <p className="history-empty">Loading related files…</p> : historyFiles.length ? historyFiles.map((file) => <Link className="history-file-row" key={file.key} href={file.href}><span className="history-icon"><FileText size={18}/></span><span className="history-chat-copy"><b>{file.title}</b><small>{file.subtitle}</small><small>From: {file.conversationTitle}</small></span><ArrowRight size={17}/></Link>) : <p className="history-empty">Files and sources from saved chats will appear here.</p>}
+      </section>
+    </div>
+  </div>;
   const home = messages.length === 0;
   return <div className={`search-workspace ${home ? "search-home" : "search-conversation"}`}>
     {home ? <>
-      <div className="welcome-brand"><BrandMark size={108}/><span>Singularity</span></div>
+      <div className="welcome-brand"><BrandMark size={72}/><span>Singularity</span></div>
       <h1 className="welcome-title">Welcome, <strong>{officerName}</strong></h1>
       <Composer query={query} setQuery={setQuery} onSubmit={() => void send()} busy={busy} onStop={() => aborter.current?.abort()} attachment={attachment?.name} onAttach={attachFile} inputRef={textarea} home/>
-      <div className="home-suggestions">{suggestions.map(({ label, prompt, icon: Icon }) => <button key={label} className="home-suggestion" onClick={() => void send(prompt)}><Icon size={20}/><span>{label}</span></button>)}</div>
       <div className="wave-decoration" aria-hidden="true"><svg viewBox="0 0 1440 240" preserveAspectRatio="none"><path d="M0,120 C260,145 375,205 640,183 C930,159 1134,40 1440,62 L1440,240 L0,240Z" fill="#e2f0ff"/><path d="M0,154 C270,160 412,232 704,208 C984,185 1186,104 1440,100 L1440,240 L0,240Z" fill="#d4e9ff"/></svg></div>
     </> : <>
       <div className="conversation-scroll" aria-live="polite">{messages.map((message, index) => <article key={`${message.timestamp}-${index}`} className={`message-row ${message.role}`}>
@@ -173,6 +200,38 @@ export function SearchExperience() {
     </>}
     {error && home && <p role="status" className="inline-notice home-notice">{error}</p>}
   </div>;
+}
+
+type HistoryFile = { key: string; title: string; subtitle: string; href: string; conversationTitle: string };
+
+function conversationFiles(conversation: DemoConversation): HistoryFile[] {
+  const files = new Map<string, HistoryFile>();
+  const add = (item: Omit<HistoryFile, "conversationTitle">) => files.set(item.key, { ...item, conversationTitle: conversation.title || "New chat" });
+  for (const message of conversation.messages as Message[]) {
+    if (message.attachment?.name) add({ key: `attachment:${conversation.id}:${message.timestamp}:${message.attachment.name}`, title: message.attachment.name, subtitle: "Text attachment · open its chat", href: `/search?conversation=${encodeURIComponent(conversation.id)}` });
+    for (const citation of message.citations ?? []) {
+      if (!["document", "service_record", "government_order", "official_reference"].includes(citation.source_type ?? "document")) continue;
+      add({ key: `citation:${conversation.id}:${citation.document_id}:${citation.version}:${citation.section}`, title: citation.title, subtitle: [citation.section, citation.source_classification === "official_public_reference" ? "Official public reference" : "Workspace source"].filter(Boolean).join(" · "), href: citation.source_url ?? citation.route ?? `/documents/${encodeURIComponent(citation.document_id)}?version=${citation.version}` });
+    }
+    for (const id of [...(message.related ?? []).filter((value) => value.startsWith("DOC-")), ...(message.context?.document_ids ?? [])]) {
+      const source = demoSources.find((item) => item.id === id);
+      if (source) add({ key: `source:${conversation.id}:${source.id}:${source.version}`, title: source.title, subtitle: `${source.id} · ${source.logical_location} · Version ${source.version}`, href: `/documents/${encodeURIComponent(source.id)}?version=${source.version}` });
+    }
+  }
+  return [...files.values()];
+}
+
+function historyPreview(conversation: DemoConversation) {
+  const lastUserMessage = [...conversation.messages].reverse().find((message) => message.role === "user");
+  return lastUserMessage?.content || "No message text saved";
+}
+
+function relativeConversationDate(value: string) {
+  const then = new Date(value);
+  const days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(then).setHours(0, 0, 0, 0)) / 86_400_000);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return then.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
 function receiptMessage(receipt: PersistenceReceipt) {

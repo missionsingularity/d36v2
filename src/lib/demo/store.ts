@@ -93,7 +93,7 @@ export async function hydrateDemoStore() {
 }
 
 export const readConversations = () => read<DemoConversation & { deleted?: boolean }>(DEMO_STORAGE_KEYS.conversations);
-export const saveConversation = (conversation: DemoConversation) => asyncWrite("conversations", [conversation, ...readConversations().filter((item) => item.id !== conversation.id)].slice(0, 50));
+export const saveConversation = (conversation: DemoConversation) => asyncWrite("conversations", [conversation, ...readConversations().filter((item) => item.id !== conversation.id)]);
 export const deleteConversation = (id: string) => asyncWrite("conversations", readRaw<DemoConversation & { deleted?: boolean }>(DEMO_STORAGE_KEYS.conversations).map((item) => item.id === id ? { ...item, deleted: true, updatedAt: new Date().toISOString() } : item));
 export const renameConversation = (id: string, title: string) => asyncWrite("conversations", readConversations().map((item) => item.id === id ? { ...item, title, updatedAt: new Date().toISOString() } : item));
 export const readTasks = () => read<DemoTask>(DEMO_STORAGE_KEYS.tasks);
